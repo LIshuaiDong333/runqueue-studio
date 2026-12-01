@@ -136,3 +136,7 @@ select, input { border: 1px solid #a9b5a9; background-color: var(--paper); borde
 .intro h1 span { color: var(--book-copper); }
 .panel { border-radius: 3px; }
 .results > .panel:first-child { border-top: 3px solid var(--book-ink); }
+
+.ripple-controls { display:flex; align-items:center; flex-wrap:wrap; gap:1rem; }
+.ripple-controls label { display:grid; gap:.25rem; }
+.ripple-controls input { max-width:7rem; }

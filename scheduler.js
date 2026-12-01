@@ -93,7 +93,28 @@
     };
   }
 
-  const api = { simulate };
+  function arrivalRipple(tasks, policy, quantum, id, arrival) {
+    if (!tasks.some(task => task.id === id)) throw new RangeError('Choose a process in the workload.');
+    const changed = tasks.map(task => task.id === id ? {...task, arrival} : task);
+    const before = simulate(tasks, policy, quantum);
+    const after = simulate(changed, policy, quantum);
+    const boundaries = new Set([...before.timeline, ...after.timeline].map(slice => slice.start));
+    const owner = (run, tick) => run.timeline.find(slice => slice.start <= tick && tick < slice.end)?.id ?? null;
+    let divergence = null;
+    for (const tick of [...boundaries].sort((a, b) => a - b)) {
+      const from = owner(before, tick), to = owner(after, tick);
+      if (from !== to) {
+        divergence = {tick, from, to};
+        break;
+      }
+    }
+    const finishes = before.rows.map((task, i) => ({
+      id: task.id, from: task.finish, to: after.rows[i].finish, delta: after.rows[i].finish - task.finish
+    }));
+    return {divergence, finishes};
+  }
+
+  const api = { simulate, arrivalRipple };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Runqueue = api;
 })(globalThis);

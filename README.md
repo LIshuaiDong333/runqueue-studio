@@ -25,6 +25,12 @@ Select **Short arrivals interrupt a long job**. A arrives at tick 0 with a burst
 
 In **Process breakdown**, choose SRTF and open **Dispatch handoffs**. The first two handoffs interrupt unfinished work. Each remaining handoff follows a completed burst. Under **Policy comparison**, expand **Round Robin time-slice sweep** and select any quantum to apply it to the timelines. The sweep evaluates every positive integer quantum up to the longest burst or the selected quantum, whichever is larger.
 
+## Arrival ripple experiment
+
+On **Convoy effect**, move process A from tick 0 to tick 1 in the Arrival ripple panel. FCFS gives B the CPU at tick 0 in the second run. A now finishes at tick 11 instead of 9, while B finishes nine ticks sooner. Return A to tick 0 to see all four schedules align. [Try the arrival ripple](https://lishuaidong333.github.io/runqueue-studio/#arrival-ripple)
+
+This project extension reruns each policy twice with the same bursts, time slice and editor tie order. For every policy it reports the earliest tick with a different CPU owner, the moved process’s two completion times, and every peer whose completion time changes. Edits to the main workload enter the experiment when you run the comparison again.
+
 ## Scheduling assumptions
 
 One CPU, integer ticks, one CPU burst per process, zero context-switch cost. Equal arrival times use editor order. SJF chooses the shortest ready job at each dispatch and resolves ties by arrival and editor order. Round Robin admits arrivals up to and including the end of a slice before returning the interrupted process to the queue. Hatched intervals indicate idle CPU time. SRTF reconsiders the ready set at arrivals and completions. Tied remaining times use arrival and then editor order. A switch counts a direct handoff between different processes. Idle boundaries and renewed quanta for the same process contribute zero switches. A preemption counts a direct handoff while the outgoing process has remaining work.

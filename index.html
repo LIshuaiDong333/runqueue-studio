@@ -56,6 +56,14 @@
           </details>
           <p class="terms">Means are in ticks. A switch transfers the CPU directly between different processes. A preemption is a switch away from an unfinished process.</p>
         </section>
+        <section class="panel" id="arrival-ripple" aria-labelledby="ripple-title">
+          <div class="section-head"><h2 id="ripple-title">Arrival ripple</h2></div>
+          <p class="terms">Move one arrival in the last completed workload. Compare the first changed CPU owner and which other processes finish earlier or later.</p>
+          <div class="ripple-controls"><label>Moved process <select id="ripple-process"></select></label>
+            <label>New arrival tick <input id="ripple-arrival" type="number" min="0" max="99" step="1"></label></div>
+          <p class="terms" id="ripple-note" role="status"></p>
+          <div class="table-scroll"><table class="records"><thead><tr><th>Policy</th><th>First different dispatch</th><th>Moved job finish</th><th>Peer shifts (ticks)</th></tr></thead><tbody id="ripple-rows"></tbody></table></div>
+        </section>
         <section class="panel" aria-labelledby="detail-title">
           <div class="section-head"><h2 id="detail-title">Process breakdown</h2>
             <select id="detail-policy" aria-label="Policy for process breakdown"><option value="fcfs">First Come, First Served</option><option value="sjf">Shortest Job First</option><option value="srtf">Shortest Remaining Time First</option><option value="rr">Round Robin</option></select>

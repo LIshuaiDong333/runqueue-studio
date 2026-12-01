@@ -12,6 +12,7 @@ const presets = {
 const names = { fcfs: "First Come, First Served", sjf: "Shortest Job First", srtf: "Shortest Remaining Time First", rr: "Round Robin" };
 const policyHints = { fcfs: "Arrival order", sjf: "Non-preemptive", srtf: "Arrival-driven", rr: "Time slice" };
 let runs = {};
+let lastWorkload = null;
 
 function element(tag, text, cls) {
   const node = document.createElement(tag);
@@ -212,6 +213,12 @@ function runComparison() {
   $("status").textContent = tasks.length + (tasks.length === 1 ? " process" : " processes") + " compared across 4 policies.";
   fillMetrics();
   fillQuantumSweep(tasks, quantum);
+  lastWorkload = {tasks, quantum};
+  const picker = $("ripple-process");
+  const previous = picker.value;
+  picker.replaceChildren(...tasks.map(task => new Option(task.id, task.id)));
+  if (tasks.some(task => task.id === previous)) picker.value = previous;
+  suggestArrival();
 }
 
 $("workload").addEventListener("input", markEdited);
@@ -226,4 +233,39 @@ $("add").addEventListener("click", () => {
     markEdited();
   }
 });
+function suggestArrival() {
+  const source = lastWorkload.tasks.find(task => task.id === $("ripple-process").value);
+  $("ripple-arrival").value = source.arrival === 99 ? 98 : source.arrival + 1;
+  renderRipple();
+}
+
+function renderRipple() {
+  const {tasks, quantum} = lastWorkload;
+  const id = $("ripple-process").value;
+  const original = tasks.find(task => task.id === id).arrival;
+  const value = $("ripple-arrival").valueAsNumber;
+  const body = $("ripple-rows");
+  body.replaceChildren();
+  if (!Number.isInteger(value) || value < 0 || value > 99) {
+    $("ripple-note").textContent = "Choose a whole arrival tick from 0 to 99.";
+    return;
+  }
+  $("ripple-note").textContent = id + " arrives at tick " + original + " in the last completed run, and at tick " +
+    value + " in this replay. Peer shifts are changes in absolute completion time.";
+  for (const policy of Object.keys(names)) {
+    const {divergence, finishes} = Runqueue.arrivalRipple(tasks, policy, quantum, id, value);
+    const own = finishes.find(row => row.id === id);
+    const peers = finishes.filter(row => row.id !== id && row.delta !== 0);
+    const at = divergence ? "t" + divergence.tick + " · " + (divergence.from ?? "Idle") + " → " +
+      (divergence.to ?? "Idle") : "Identical";
+    const row = element("tr");
+    const shift = peers.map(peer => peer.id + " " + (peer.delta > 0 ? "+" : "") + peer.delta).join(", ");
+    row.append(element("th", policy.toUpperCase()), element("td", at),
+      element("td", own.from + " → " + own.to), element("td", shift || "None"));
+    body.append(row);
+  }
+}
+
+$("ripple-process").addEventListener("change", suggestArrival);
+$("ripple-arrival").addEventListener("input", renderRipple);
 loadPreset("convoy");
