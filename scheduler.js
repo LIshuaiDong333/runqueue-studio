@@ -1,7 +1,7 @@
 (function (root) {
   "use strict";
 
-  const policies = ["fcfs", "sjf", "rr"];
+  const policies = ["fcfs", "sjf", "srtf", "rr"];
 
   function validate(tasks, quantum) {
     if (!Array.isArray(tasks) || tasks.length < 1 || tasks.length > 8) {
@@ -44,13 +44,22 @@
         clock = pending[next].arrival;
       }
       admitArrivals();
-      if (policy === "sjf") {
-        ready.sort((a, b) => a.burst - b.burst || a.arrival - b.arrival || a.index - b.index);
+      if (policy === "sjf" || policy === "srtf") {
+        ready.sort((a, b) => a.remaining - b.remaining || a.arrival - b.arrival || a.index - b.index);
       }
       const task = ready.shift();
       if (task.first === null) task.first = clock;
-      const duration = policy === "rr" ? Math.min(quantum, task.remaining) : task.remaining;
-      timeline.push({ id: task.id, start: clock, end: clock + duration });
+      let duration = task.remaining;
+      if (policy === "rr") duration = Math.min(quantum, duration);
+      if (policy === "srtf" && next < pending.length) {
+        duration = Math.min(pending[next].arrival - clock, duration);
+      }
+      const previous = timeline[timeline.length - 1];
+      if (policy === "srtf" && previous?.id === task.id) {
+        previous.end += duration;
+      } else {
+        timeline.push({ id: task.id, start: clock, end: clock + duration });
+      }
       clock += duration;
       task.remaining -= duration;
       admitArrivals();
@@ -65,8 +74,21 @@
       response: task.first - task.arrival
     }));
     const mean = key => rows.reduce((total, row) => total + row[key], 0) / rows.length;
+    const finishes = new Map(rows.map(row => [row.id, row.finish]));
+    const switches = [];
+    for (let i = 1; i < timeline.length; i++) {
+      const before = timeline[i - 1];
+      const after = timeline[i];
+      if (before.id === null || after.id === null || before.id === after.id) continue;
+      switches.push({
+        tick: after.start, from: before.id, to: after.id,
+        preempted: finishes.get(before.id) > before.end
+      });
+    }
     return {
-      rows, timeline, end: clock,
+      rows, timeline, end: clock, switches,
+      contextSwitches: switches.length,
+      preemptions: switches.filter(event => event.preempted).length,
       averages: { wait: mean("wait"), response: mean("response"), turnaround: mean("turnaround") }
     };
   }

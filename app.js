@@ -5,11 +5,12 @@ const letters = "ABCDEFGH";
 const colors = ["#f4ae76", "#9ac49f", "#aabde6", "#e8cd72", "#c4a5d2", "#80c6c2", "#e8a1ab", "#b6c98f"];
 const presets = {
   convoy: [[0, 9], [0, 2], [1, 1], [2, 4]],
+  interrupts: [[0, 12], [2, 5], [3, 1], [8, 2]],
   idle: [[2, 3], [3, 2], [11, 3], [17, 2]],
   batch: [[0, 6], [0, 2], [0, 5], [0, 3], [0, 1]]
 };
-const names = { fcfs: "First Come, First Served", sjf: "Shortest Job First", rr: "Round Robin" };
-const policyHints = { fcfs: "Arrival order", sjf: "Non-preemptive", rr: "Time slice" };
+const names = { fcfs: "First Come, First Served", sjf: "Shortest Job First", srtf: "Shortest Remaining Time First", rr: "Round Robin" };
+const policyHints = { fcfs: "Arrival order", sjf: "Non-preemptive", srtf: "Arrival-driven", rr: "Time slice" };
 let runs = {};
 
 function element(tag, text, cls) {
@@ -31,6 +32,7 @@ function rows() {
 
 function markEdited() {
   $("preset").value = "custom";
+  for (const button of $("sweep").querySelectorAll("button")) button.disabled = true;
   $("status").textContent = "Edited workload. Run the comparison to refresh results.";
   $("error").hidden = true;
 }
@@ -124,13 +126,48 @@ function showTimeline(policy, run, quantum) {
 function fillMetrics() {
   const table = $("details");
   table.replaceChildren();
-  for (const item of runs[$("detail-policy").value].rows) {
+  const run = runs[$("detail-policy").value];
+  const events = $("handoffs");
+  events.replaceChildren();
+  for (const event of run.switches) {
+    const row = element("tr");
+    const cause = event.preempted ? "Preemption" : "Completion";
+    row.append(...[event.tick, event.from, event.to, cause].map(value => element("td", String(value))));
+    events.append(row);
+  }
+  $("no-handoffs").hidden = run.switches.length > 0;
+  for (const item of run.rows) {
     const row = element("tr");
     const key = element("th");
     key.scope = "row";
     key.append(badge(item.id));
     row.append(key, ...["finish", "wait", "response", "turnaround"].map(field => element("td", String(item[field]))));
     table.append(row);
+  }
+}
+
+function fillQuantumSweep(tasks, current) {
+  const body = $("sweep");
+  body.replaceChildren();
+  const last = Math.max(current, ...tasks.map(task => task.burst));
+  for (let quantum = 1; quantum <= last; quantum++) {
+    const run = Runqueue.simulate(tasks, "rr", quantum);
+    const row = element("tr");
+    const cell = element("th");
+    cell.scope = "row";
+    const pick = element("button", String(quantum), "quantum-pick");
+    pick.type = "button";
+    pick.setAttribute("aria-label", "Apply time slice " + quantum);
+    pick.setAttribute("aria-pressed", String(quantum === current));
+    pick.addEventListener("click", () => {
+      $("quantum").value = quantum;
+      runComparison();
+      $("sweep").querySelector('[aria-pressed="true"]').focus();
+    });
+    cell.append(pick);
+    row.append(cell, element("td", run.averages.response.toFixed(2)),
+      element("td", run.averages.wait.toFixed(2)), element("td", String(run.preemptions)));
+    body.append(row);
   }
 }
 
@@ -157,6 +194,7 @@ function runComparison() {
     const key = element("th", policy.toUpperCase());
     key.scope = "row";
     row.append(key, ...["wait", "response", "turnaround"].map(field => element("td", run.averages[field].toFixed(2))));
+    row.append(element("td", String(run.contextSwitches)), element("td", String(run.preemptions)));
     $("averages").append(row);
   }
   $("span").textContent = runs.fcfs.end + " ticks";
@@ -171,8 +209,9 @@ function runComparison() {
     item.append(element("i", "", "idle"), document.createTextNode("Idle"));
     $("legend").append(item);
   }
-  $("status").textContent = tasks.length + (tasks.length === 1 ? " process" : " processes") + " compared across 3 policies.";
+  $("status").textContent = tasks.length + (tasks.length === 1 ? " process" : " processes") + " compared across 4 policies.";
   fillMetrics();
+  fillQuantumSweep(tasks, quantum);
 }
 
 $("workload").addEventListener("input", markEdited);

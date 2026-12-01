@@ -90,3 +90,12 @@ select, input { border: 1px solid #a9b5a9; background-color: var(--paper); borde
   .track-head { flex-wrap: wrap; }
 }
 @media (forced-colors: active) { .slice, .process-badge, .idle { border: 1px solid ButtonText; } }
+
+.handoff-panel { margin-top: 14px; padding: 10px 12px; border-radius: 6px; background: #f1f4ed; }
+.handoff-panel summary { cursor: pointer; font-size: .85rem; font-weight: 650; }
+.handoff-panel .table-scroll { max-height: 215px; margin-top: 8px; }
+.handoff-panel summary:focus-visible { outline: 2px solid #1c765c; outline-offset: 3px; }
+#handoffs td:first-child { text-align: left; }
+
+.quantum-pick { min-width: 2.4rem; border: 1px solid #a9b5a9; border-radius: 4px; background: var(--paper); }
+.quantum-pick[aria-pressed="true"] { color: white; background: #1e4d3e; }
