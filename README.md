@@ -2,7 +2,7 @@
 
 Compare FCFS, non-preemptive SJF, preemptive shortest remaining time first (SRTF), and Round Robin on the same workload. Inspect every direct CPU handoff and sweep the Round Robin quantum to see how responsiveness and preemption counts change.
 
-[Open the live demo](https://lishuaidong333.github.io/runqueue-studio/)
+[Open the live demo](https://lishuaidong333.github.io/runqueue-studio/) · [Project index](https://github.com/LIshuaiDong333)
 
 ![CPU scheduling comparison for four staggered arrivals. SRTF interrupts process A at tick 2 and interrupts B at tick 3.](preview.png)
 
