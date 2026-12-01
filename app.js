@@ -1,0 +1,190 @@
+"use strict";
+
+const $ = id => document.getElementById(id);
+const letters = "ABCDEFGH";
+const colors = ["#f4ae76", "#9ac49f", "#aabde6", "#e8cd72", "#c4a5d2", "#80c6c2", "#e8a1ab", "#b6c98f"];
+const presets = {
+  convoy: [[0, 9], [0, 2], [1, 1], [2, 4]],
+  idle: [[2, 3], [3, 2], [11, 3], [17, 2]],
+  batch: [[0, 6], [0, 2], [0, 5], [0, 3], [0, 1]]
+};
+const names = { fcfs: "First Come, First Served", sjf: "Shortest Job First", rr: "Round Robin" };
+const policyHints = { fcfs: "Arrival order", sjf: "Non-preemptive", rr: "Time slice" };
+let runs = {};
+
+function element(tag, text, cls) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (cls) node.className = cls;
+  return node;
+}
+
+function badge(id) {
+  const node = element("span", id, "process-badge");
+  node.style.backgroundColor = colors[letters.indexOf(id)];
+  return node;
+}
+
+function rows() {
+  return Array.from($("task-rows").children);
+}
+
+function markEdited() {
+  $("preset").value = "custom";
+  $("status").textContent = "Edited workload. Run the comparison to refresh results.";
+  $("error").hidden = true;
+}
+
+function updateEditorButtons() {
+  const tasks = rows();
+  $("add").disabled = tasks.length >= 8;
+  for (const row of tasks) row.querySelector("button").disabled = tasks.length < 2;
+}
+
+function addRow(id, arrival, burst) {
+  const row = element("tr");
+  row.dataset.id = id;
+  const key = element("th");
+  key.scope = "row";
+  key.append(badge(id));
+  row.append(key);
+  for (const [field, value, min, max] of [["arrival", arrival, 0, 99], ["burst", burst, 1, 30]]) {
+    const cell = element("td");
+    const input = element("input");
+    Object.assign(input, { type: "number", min, max, step: 1, value, required: true });
+    input.setAttribute("aria-label", "Process " + id + " " + field);
+    cell.append(input);
+    row.append(cell);
+  }
+  const action = element("td");
+  const remove = element("button", "×", "remove");
+  remove.type = "button";
+  remove.setAttribute("aria-label", "Remove process " + id);
+  remove.addEventListener("click", () => {
+    row.remove();
+    updateEditorButtons();
+    $("add").focus();
+    markEdited();
+  });
+  action.append(remove);
+  row.append(action);
+  $("task-rows").append(row);
+  updateEditorButtons();
+}
+
+function loadPreset(key) {
+  $("task-rows").replaceChildren();
+  presets[key].forEach(([arrival, burst], index) => addRow(letters[index], arrival, burst));
+  $("quantum").value = "2";
+  runComparison();
+}
+
+function showTimeline(policy, run, quantum) {
+  const wrap = element("div", undefined, "track");
+  const heading = element("div", undefined, "track-head");
+  heading.append(element("h3", names[policy]), element("span", policy === "rr" ? "Slice " + quantum : policyHints[policy]));
+  const rail = element("div", undefined, "rail");
+  rail.setAttribute("role", "group");
+  rail.setAttribute("aria-label", names[policy] + " timeline. Use the arrow keys to inspect slices.");
+  const readout = element("span", "", "readout");
+  const axis = element("div", undefined, "axis");
+  axis.append(element("span", "0"), readout, element("span", String(run.end)));
+  run.timeline.forEach(({ id, start, end }, index) => {
+    const percent = (end - start) / run.end * 100;
+    const name = id === null ? "Idle" : "Process " + id;
+    const message = name + " · ticks " + start + "–" + end;
+    const part = element("button", percent >= 5.5 ? (id || "–") : "", id === null ? "slice idle" : "slice");
+    part.type = "button";
+    part.tabIndex = index === 0 ? 0 : -1;
+    part.setAttribute("aria-label", message);
+    part.title = message;
+    part.style.width = percent + "%";
+    if (id !== null) part.style.backgroundColor = colors[letters.indexOf(id)];
+    function inspect() { readout.textContent = message; }
+    part.addEventListener("mouseenter", inspect);
+    part.addEventListener("focus", () => {
+      rail.querySelector('[tabindex="0"]').tabIndex = -1;
+      part.tabIndex = 0;
+      inspect();
+    });
+    part.addEventListener("click", inspect);
+    part.addEventListener("keydown", event => {
+      const targets = { ArrowLeft: Math.max(0, index - 1), ArrowRight: Math.min(run.timeline.length - 1, index + 1), Home: 0, End: run.timeline.length - 1 };
+      if (Object.hasOwn(targets, event.key)) {
+        event.preventDefault();
+        rail.children[targets[event.key]].focus();
+      }
+    });
+    rail.append(part);
+  });
+  wrap.append(heading, rail, axis);
+  return wrap;
+}
+
+function fillMetrics() {
+  const table = $("details");
+  table.replaceChildren();
+  for (const item of runs[$("detail-policy").value].rows) {
+    const row = element("tr");
+    const key = element("th");
+    key.scope = "row";
+    key.append(badge(item.id));
+    row.append(key, ...["finish", "wait", "response", "turnaround"].map(field => element("td", String(item[field]))));
+    table.append(row);
+  }
+}
+
+function runComparison() {
+  const tasks = rows().map(row => {
+    const inputs = row.querySelectorAll("input");
+    return { id: row.dataset.id, arrival: inputs[0].valueAsNumber, burst: inputs[1].valueAsNumber };
+  });
+  const quantum = $("quantum").valueAsNumber;
+  try {
+    runs = Object.fromEntries(Object.keys(names).map(policy => [policy, Runqueue.simulate(tasks, policy, quantum)]));
+  } catch (err) {
+    $("error").textContent = err.message;
+    $("error").hidden = false;
+    $("workload").querySelector(":invalid")?.focus();
+    return;
+  }
+  $("error").hidden = true;
+  $("timelines").replaceChildren();
+  $("averages").replaceChildren();
+  for (const [policy, run] of Object.entries(runs)) {
+    $("timelines").append(showTimeline(policy, run, quantum));
+    const row = element("tr");
+    const key = element("th", policy.toUpperCase());
+    key.scope = "row";
+    row.append(key, ...["wait", "response", "turnaround"].map(field => element("td", run.averages[field].toFixed(2))));
+    $("averages").append(row);
+  }
+  $("span").textContent = runs.fcfs.end + " ticks";
+  $("legend").replaceChildren();
+  for (const task of tasks) {
+    const item = element("span", undefined, "legend-item");
+    item.append(badge(task.id), document.createTextNode("Process " + task.id));
+    $("legend").append(item);
+  }
+  if (runs.fcfs.timeline.some(slice => slice.id === null)) {
+    const item = element("span", undefined, "legend-item");
+    item.append(element("i", "", "idle"), document.createTextNode("Idle"));
+    $("legend").append(item);
+  }
+  $("status").textContent = tasks.length + (tasks.length === 1 ? " process" : " processes") + " compared across 3 policies.";
+  fillMetrics();
+}
+
+$("workload").addEventListener("input", markEdited);
+$("workload").addEventListener("submit", event => { event.preventDefault(); runComparison(); });
+$("preset").addEventListener("change", event => loadPreset(event.target.value));
+$("detail-policy").addEventListener("change", fillMetrics);
+$("add").addEventListener("click", () => {
+  const id = Array.from(letters).find(letter => !rows().some(row => row.dataset.id === letter));
+  if (id) {
+    addRow(id, 0, 3);
+    $("task-rows").lastElementChild.querySelector("input").focus();
+    markEdited();
+  }
+});
+loadPreset("convoy");

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1b2421">
+  <meta name="description" content="Compare three CPU scheduling policies on an editable workload. Explore execution timelines, waiting times, and response latency.">
+  <title>Runqueue Studio · CPU scheduling playground</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="scheduler.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="mastinner">
+      <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span>Runqueue Studio</span>
+    </div>
+  </header>
+  <main>
+    <div class="intro">
+      <h1>CPU scheduling lab<span>.</span></h1>
+      <p>Give three schedulers the same workload. See who runs first and how long each process waits.</p>
+    </div>
+    <div class="workbench">
+      <section class="panel editor" aria-labelledby="work-title">
+        <div class="section-head"><h2 id="work-title">Workload</h2></div>
+        <label for="preset">Example</label>
+        <select id="preset">
+          <option value="convoy">Convoy effect</option><option value="idle">Idle gaps</option>
+          <option value="batch">Simultaneous arrivals</option><option value="custom" disabled>Custom workload</option>
+        </select>
+        <form id="workload" novalidate>
+          <table class="inputs"><caption class="sr">Process arrival times and CPU bursts, in ticks</caption><thead><tr><th>Process</th><th>Arrival</th><th>Burst</th><th><span class="sr">Remove</span></th></tr></thead><tbody id="task-rows"></tbody></table>
+          <button type="button" class="add" id="add">+ Add process</button>
+          <div class="qfield"><label for="quantum">Round Robin time slice</label><div><input id="quantum" value="2" min="1" max="30" step="1" type="number" required><span>ticks</span></div></div>
+          <p class="error" role="alert" id="error" hidden></p>
+          <button type="submit" class="primary">Run comparison <span aria-hidden="true">→</span></button>
+        </form>
+        <p class="editor-note" id="status" role="status"></p>
+      </section>
+      <div class="results">
+        <section class="panel timing" aria-labelledby="timeline-title">
+          <div class="section-head"><h2 id="timeline-title">Execution timelines</h2><span id="span"></span></div>
+          <p class="hint">Hover or focus a time slice to inspect it.</p>
+          <div id="timelines"></div>
+          <div id="legend" aria-label="Process legend"></div>
+        </section>
+        <section class="panel" aria-labelledby="perf-title">
+          <div class="section-head"><h2 id="perf-title">Average time per process</h2><span>ticks</span></div>
+          <div class="table-scroll"><table class="records"><thead><tr><th>Policy</th><th>Wait</th><th>Response</th><th>Turnaround</th></tr></thead><tbody id="averages"></tbody></table></div>
+        </section>
+        <section class="panel" aria-labelledby="detail-title">
+          <div class="section-head"><h2 id="detail-title">Process breakdown</h2>
+            <select id="detail-policy" aria-label="Policy for process breakdown"><option value="fcfs">First Come, First Served</option><option value="sjf">Shortest Job First</option><option value="rr">Round Robin</option></select>
+          </div>
+          <div class="table-scroll"><table class="records"><thead><tr><th>Process</th><th>Finish</th><th>Wait</th><th>Response</th><th>Turnaround</th></tr></thead><tbody id="details"></tbody></table></div>
+          <p class="terms">Response ends at the first CPU tick a process receives. Turnaround ends at completion. Wait counts all time spent ready for the CPU.</p>
+        </section>
+      </div>
+    </div>
+  </main>
+</body>
+</html>
